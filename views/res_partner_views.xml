@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_partner_form_padron_arca" model="ir.ui.view">
+        <field name="name">res.partner.form.padron.arca</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <!-- Por qué un header nuevo: el form nativo de contactos no trae uno,
+                 y el botón tiene que quedar a la vista sin desordenar los campos. -->
+            <xpath expr="//sheet" position="before">
+                <header>
+                    <button name="action_l10n_ar_padron_update"
+                            type="object"
+                            string="Actualizar desde ARCA"
+                            invisible="not vat"
+                            help="Trae razón social, domicilio y condición frente al IVA desde el padrón de ARCA (WS A13)."/>
+                </header>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>
