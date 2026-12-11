@@ -1,6 +1,6 @@
 {
     "name": "Yagüven — Consulta del padrón de ARCA desde el contacto",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.1.1",
     "category": "Accounting/Localizations",
     "summary": "Botón «Consultar en ARCA» en el contacto: constancia de inscripción (A5) y padrón A13, con revisión antes de guardar.",
     "description": """

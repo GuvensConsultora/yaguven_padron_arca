@@ -80,12 +80,14 @@ class ResPartner(models.Model):
         try:
             propuesta = self._yg_padron_propuesta(timeout=TIMEOUT_ALTA)
         except Exception as error:  # nunca frena la carga: aviso y sigue a mano
+            # Sin ventanas: la caja muestra los avisos de la ficha como diálogo y frenaría al operador.
             _logger.info("Padrón ARCA en la ficha, CUIT %s: %s", digitos, error)
-            return {"warning": {"title": _("ARCA no respondió"),
-                                "message": _("Completá los datos a mano; después podés usar «Consultar en ARCA».")}}
+            return
         valores = propuesta["valores"]
         if valores.get("l10n_ar_afip_responsibility_type_id"):
             self.l10n_ar_afip_responsibility_type_id = valores["l10n_ar_afip_responsibility_type_id"]
+        elif not self.l10n_ar_afip_responsibility_type_id:
+            self.l10n_ar_afip_responsibility_type_id = self.env.ref("l10n_ar.res_CF")
         if nuevo and valores.get("name"):
             self.name = valores["name"]
         if nuevo or not (self.street or self.city):
@@ -95,7 +97,7 @@ class ResPartner(models.Model):
             if valores.get("state_id"):
                 self.country_id = self.env.ref("base.ar")
         if propuesta["avisos"]:
-            return {"warning": {"title": _("Datos de ARCA"), "message": "\n".join(propuesta["avisos"])}}
+            _logger.info("Padrón ARCA en la ficha, CUIT %s: %s", digitos, " / ".join(propuesta["avisos"]))
 
     # ---------------------------------------------------------------- botón
     def action_yg_consultar_arca(self):
