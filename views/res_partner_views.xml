@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_yg_padron_arca" model="ir.ui.view">
+        <field name="name">res.partner.form.yg.padron.arca</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_yg_consultar_arca" type="object" class="oe_stat_button" icon="fa-search"
+                        invisible="not vat" groups="account.group_account_invoice"
+                        help="Trae de ARCA la condición frente al IVA, el nombre y el domicilio fiscal para revisarlos antes de guardar.">
+                    <div class="o_stat_info">
+                        <span class="o_stat_text">Consultar</span>
+                        <span class="o_stat_text">en ARCA</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+</odoo>

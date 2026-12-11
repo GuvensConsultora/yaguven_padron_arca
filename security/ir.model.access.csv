@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_yaguven_padron_arca_wizard,yaguven.padron.arca.wizard,model_yaguven_padron_arca_wizard,account.group_account_invoice,1,1,1,1
+access_yaguven_padron_arca_wizard_line,yaguven.padron.arca.wizard.line,model_yaguven_padron_arca_wizard_line,account.group_account_invoice,1,1,1,1
