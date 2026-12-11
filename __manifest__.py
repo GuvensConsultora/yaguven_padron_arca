@@ -1,6 +1,6 @@
 {
     "name": "Yagüven — Consulta del padrón de ARCA desde el contacto",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Accounting/Localizations",
     "summary": "Botón «Consultar en ARCA» en el contacto: constancia de inscripción (A5) y padrón A13, con revisión antes de guardar.",
     "description": """
@@ -21,7 +21,7 @@ Requiere que el certificado de la empresa esté autorizado en ARCA para los dos 
     "license": "LGPL-3",
     "depends": ["l10n_ar_edi", "contacts"],
     "data": [
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         "wizard/padron_arca_wizard_views.xml",
         "views/res_partner_views.xml",
     ],
