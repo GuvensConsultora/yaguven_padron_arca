@@ -6,8 +6,10 @@ import unicodedata
 import requests
 from lxml import etree
 
-from odoo import _, models
+from odoo import _, api, models
 from odoo.exceptions import UserError
+
+TIMEOUT_ALTA = 8         # segundos: en la carga de la ficha no se hace esperar más al operador
 
 _logger = logging.getLogger(__name__)
 
@@ -49,6 +51,52 @@ def _norm(texto):
 class ResPartner(models.Model):
     _inherit = "res.partner"
 
+    # ------------------------------------------------------------- alta
+    @api.model_create_multi
+    def create(self, vals_list):
+        # Contacto argentino sin condición de IVA → Consumidor Final (alta rápida desde un presupuesto o la caja).
+        # Si después le cargan un CUIT, el onchange de abajo la corrige con lo que informa ARCA.
+        if self.env.company.country_id.code == "AR":
+            cf = self.env.ref("l10n_ar.res_CF", raise_if_not_found=False)
+            ar = self.env.ref("base.ar")
+            for vals in vals_list:
+                if cf and not vals.get("l10n_ar_afip_responsibility_type_id") and not vals.get("parent_id") \
+                        and vals.get("country_id", ar.id) == ar.id:
+                    vals["l10n_ar_afip_responsibility_type_id"] = cf.id
+        return super().create(vals_list)
+
+    @api.onchange("vat")
+    def _onchange_yg_vat_padron(self):
+        """Al escribir CUIT o DNI en la ficha (también desde la caja): completa desde ARCA sin frenar la carga."""
+        digitos = re.sub(r"\D", "", self.vat or "")
+        if not digitos or self.env.company.country_id.code != "AR":
+            return
+        if 7 <= len(digitos) <= 8:
+            self.l10n_ar_afip_responsibility_type_id = self.env.ref("l10n_ar.res_CF")
+            return
+        if len(digitos) != 11:
+            return
+        nuevo = not self._origin.id
+        try:
+            propuesta = self._yg_padron_propuesta(timeout=TIMEOUT_ALTA)
+        except Exception as error:  # nunca frena la carga: aviso y sigue a mano
+            _logger.info("Padrón ARCA en la ficha, CUIT %s: %s", digitos, error)
+            return {"warning": {"title": _("ARCA no respondió"),
+                                "message": _("Completá los datos a mano; después podés usar «Consultar en ARCA».")}}
+        valores = propuesta["valores"]
+        if valores.get("l10n_ar_afip_responsibility_type_id"):
+            self.l10n_ar_afip_responsibility_type_id = valores["l10n_ar_afip_responsibility_type_id"]
+        if nuevo and valores.get("name"):
+            self.name = valores["name"]
+        if nuevo or not (self.street or self.city):
+            for campo in ("street", "city", "zip", "state_id"):
+                if valores.get(campo):
+                    self[campo] = valores[campo]
+            if valores.get("state_id"):
+                self.country_id = self.env.ref("base.ar")
+        if propuesta["avisos"]:
+            return {"warning": {"title": _("Datos de ARCA"), "message": "\n".join(propuesta["avisos"])}}
+
     # ---------------------------------------------------------------- botón
     def action_yg_consultar_arca(self):
         """Consulta ARCA y abre el asistente para revisar y elegir qué guardar."""
@@ -76,7 +124,7 @@ class ResPartner(models.Model):
             raise UserError(_("El contacto %s no tiene un CUIT de 11 dígitos cargado.", self.display_name))
         return cuit
 
-    def _yg_padron_consultar(self, servicio, cuit):
+    def _yg_padron_consultar(self, servicio, cuit, timeout=60):
         """Devuelve el nodo personaReturn de ARCA. Errores de conexión o de ARCA → UserError legible."""
         company = self.env.company
         ambiente = company._yg_padron_ambiente()
@@ -91,7 +139,7 @@ class ResPartner(models.Model):
             "<idPersona>%s</idPersona></per:%s></soapenv:Body></soapenv:Envelope>"
         ) % (NAMESPACES[servicio], metodo, conexion.token, conexion.sign, representada, cuit, metodo)
         try:
-            resp = requests.post(url, data=cuerpo.encode(), timeout=60,
+            resp = requests.post(url, data=cuerpo.encode(), timeout=timeout,
                                  headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": '""'})
         except requests.RequestException as error:
             raise UserError(_("No pudimos comunicarnos con ARCA (%s). Probá de nuevo en unos minutos.", error)) from error
@@ -107,12 +155,12 @@ class ResPartner(models.Model):
             raise UserError(_("ARCA no devolvió datos para el CUIT %s.", cuit))
         return persona
 
-    def _yg_padron_propuesta(self):
+    def _yg_padron_propuesta(self, timeout=60):
         """Constancia (A5) primero; si ARCA no la entrega, A13 para nombre y domicilio."""
         self.ensure_one()
         cuit = self._yg_cuit()
         avisos = []
-        persona = self._yg_padron_consultar(A5, cuit)
+        persona = self._yg_padron_consultar(A5, cuit, timeout)
         generales = _hijo(persona, "datosGenerales")
         if generales is not None:
             valores = self._yg_valores_a5(persona, generales, avisos)
@@ -121,7 +169,7 @@ class ResPartner(models.Model):
             for err in _hijos(_hijo(persona, nodo), "error"):
                 if err.text:
                     avisos.append(_("Constancia de ARCA: %s", html.unescape(err.text).strip()))
-        persona13 = _hijo(self._yg_padron_consultar(A13, cuit), "persona")
+        persona13 = _hijo(self._yg_padron_consultar(A13, cuit, timeout), "persona")
         if persona13 is None:
             raise UserError("\n".join(avisos) or _("ARCA no devolvió datos para el CUIT %s.", cuit))
         avisos.append(_("La condición frente al IVA no se pudo obtener: el padrón A13 no informa impuestos."))
