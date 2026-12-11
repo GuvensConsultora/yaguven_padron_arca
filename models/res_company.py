@@ -15,5 +15,5 @@ class ResCompany(models.Model):
     def _yg_padron_ambiente(self):
         """Ambiente para el padrón: parámetro `yaguven_padron_arca.ambiente` o, vacío, el de la empresa."""
         self.ensure_one()
-        param = self.env["ir.config_parameter"].sudo().get_param("yaguven_padron_arca.ambiente") or ""
+        param = self.env["ir.config_parameter"].sudo().get_str("yaguven_padron_arca.ambiente")
         return param if param in ("production", "testing") else super()._get_environment_type()
